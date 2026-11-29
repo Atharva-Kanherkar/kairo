@@ -37,9 +37,9 @@ use kairo::checks::{
     passthrough_request_preserves_jsonrpc_id, provider_request_id_preserved,
     reasoning_model_system_prompt_preserved, reasoning_text_order_preserved,
     refusal_text_preserved, registration_resolvable_by_both_paths,
-    replayed_calls_keep_returned_namespace, response_cache_keys_differentiate_destinations,
-    response_cache_tenant_isolation, response_content_not_empty,
-    response_conversation_preserves_history, response_omits_secret,
+    replayed_calls_keep_returned_namespace, response_cache_destination_and_credential_isolated,
+    response_cache_keys_differentiate_destinations, response_cache_tenant_isolation,
+    response_content_not_empty, response_conversation_preserves_history, response_omits_secret,
     responses_api_web_search_user_location_flat, responses_bridge_logprobs_preserved,
     responses_comparison_response_id_authorized_and_unwrapped,
     responses_fallback_not_spliced_after_delivery, responses_fallback_preserves_delivered_indexes,
@@ -11091,4 +11091,196 @@ fn litellm_team_concurrency_preserved_control() {
         Verdict::Conformant,
         "a team creation response preserving max_parallel_requests is conformant"
     );
+}
+
+// ---- bug 148: LiteLLM response cache ignores api_base and api_key ----
+
+#[test]
+fn litellm_response_cache_cross_backend_collision_reproduction() {
+    let wire_str = fixture("transcripts/148/wire/defect-cross-backend-cache-poisoning.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let first_base = capture["first_call"]["api_base"].as_str().unwrap();
+    let second_base = capture["second_call"]["api_base"].as_str().unwrap();
+    let first_key = capture["first_call"]["cache_key"].as_str().unwrap();
+    let second_key = capture["second_call"]["cache_key"].as_str().unwrap();
+    let second_cache_hit = capture["second_call"]["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        Some(first_base),
+        Some(second_base),
+        None,
+        None,
+        first_key,
+        second_key,
+        second_cache_hit,
+    );
+
+    assert!(matches!(
+        verdict,
+        Verdict::Violation(msg)
+            if msg.contains("omitted api_base from key")
+    ));
+}
+
+#[test]
+fn litellm_response_cache_cross_tenant_collision_reproduction() {
+    let wire_str = fixture("transcripts/148/wire/defect-cross-tenant-cache-poisoning.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let first_cred = capture["first_call"]["api_key"].as_str().unwrap();
+    let second_cred = capture["second_call"]["api_key"].as_str().unwrap();
+    let first_key = capture["first_call"]["cache_key"].as_str().unwrap();
+    let second_key = capture["second_call"]["cache_key"].as_str().unwrap();
+    let second_cache_hit = capture["second_call"]["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        None,
+        None,
+        Some(first_cred),
+        Some(second_cred),
+        first_key,
+        second_key,
+        second_cache_hit,
+    );
+
+    assert!(matches!(
+        verdict,
+        Verdict::Violation(msg)
+            if msg.contains("omitted api_key from key")
+    ));
+}
+
+#[test]
+fn litellm_response_cache_isolated_backends_control() {
+    let wire_str = fixture("transcripts/148/wire/control-isolated-backends.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let first_base = capture["backend_a_call"]["api_base"].as_str().unwrap();
+    let second_base = capture["backend_b_call"]["api_base"].as_str().unwrap();
+    let first_key = capture["backend_a_call"]["cache_key"].as_str().unwrap();
+    let second_key = capture["backend_b_call"]["cache_key"].as_str().unwrap();
+    let second_cache_hit = capture["backend_b_call"]["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        Some(first_base),
+        Some(second_base),
+        None,
+        None,
+        first_key,
+        second_key,
+        second_cache_hit,
+    );
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_response_cache_isolated_tenants_control() {
+    let wire_str = fixture("transcripts/148/wire/control-isolated-tenants.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let first_cred = capture["tenant_1_call"]["api_key"].as_str().unwrap();
+    let second_cred = capture["tenant_2_call"]["api_key"].as_str().unwrap();
+    let first_key = capture["tenant_1_call"]["cache_key"].as_str().unwrap();
+    let second_key = capture["tenant_2_call"]["cache_key"].as_str().unwrap();
+    let second_cache_hit = capture["tenant_2_call"]["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        None,
+        None,
+        Some(first_cred),
+        Some(second_cred),
+        first_key,
+        second_key,
+        second_cache_hit,
+    );
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_response_cache_backend_replay_control() {
+    let wire_str = fixture("transcripts/148/wire/control-backend-cache-replay.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let base = capture["api_base"].as_str().unwrap();
+    let key = capture["cache_key"].as_str().unwrap();
+    let cache_hit = capture["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        Some(base),
+        Some(base),
+        None,
+        None,
+        key,
+        key,
+        cache_hit,
+    );
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_response_cache_tenant_replay_control() {
+    let wire_str = fixture("transcripts/148/wire/control-tenant-cache-replay.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let cred = capture["api_key"].as_str().unwrap();
+    let key = capture["cache_key"].as_str().unwrap();
+    let cache_hit = capture["cache_hit"].as_bool().unwrap();
+
+    let verdict = response_cache_destination_and_credential_isolated(
+        None,
+        None,
+        Some(cred),
+        Some(cred),
+        key,
+        key,
+        cache_hit,
+    );
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_response_cache_matrix_5_runs_reproduce_consistently() {
+    let matrix_str = fixture("transcripts/148/wire/results.json");
+    let matrix: Value = serde_json::from_str(&matrix_str).expect("parse matrix");
+    let runs = matrix["runs"].as_array().expect("runs array");
+    assert_eq!(runs.len(), 5, "must have completed 5 runs");
+
+    for (idx, run) in runs.iter().enumerate() {
+        let run_num = idx + 1;
+        assert_eq!(
+            run["defect_cross_backend_cache_poisoned"].as_bool(),
+            Some(true),
+            "run {run_num}: defect cross-backend must poison cache"
+        );
+        assert_eq!(
+            run["defect_cross_tenant_cache_poisoned"].as_bool(),
+            Some(true),
+            "run {run_num}: defect cross-tenant must poison cache"
+        );
+        assert_eq!(
+            run["control_patched_backend_isolated"].as_bool(),
+            Some(true),
+            "run {run_num}: control patched backends must be isolated"
+        );
+        assert_eq!(
+            run["control_patched_tenant_isolated"].as_bool(),
+            Some(true),
+            "run {run_num}: control patched tenants must be isolated"
+        );
+        assert_eq!(
+            run["control_backend_replay_hits_cache"].as_bool(),
+            Some(true),
+            "run {run_num}: backend replay must hit cache"
+        );
+        assert_eq!(
+            run["control_tenant_replay_hits_cache"].as_bool(),
+            Some(true),
+            "run {run_num}: tenant replay must hit cache"
+        );
+    }
 }

@@ -1,0 +1,17 @@
+{
+  "scenario": "control_isolated_tenants",
+  "tenant_1_call": {
+    "api_key": "sk-tenant-1",
+    "cache_key": "b26f1ccf6863e1390d0607630f643d5d9549e889d1244ec992854a938df7e3a2",
+    "response": "balance: $1000 for tenant 1",
+    "cache_hit": false
+  },
+  "tenant_2_call": {
+    "api_key": "sk-tenant-2",
+    "cache_key": "f7f3e0dee6969f8c07c8bef61c8aa82e1d1fbc9e6522a5a91543436748e9d86c",
+    "response": "balance: $5 for tenant 2",
+    "cache_hit": false
+  },
+  "keys_are_distinct": true,
+  "is_defect": false
+}
