@@ -1,0 +1,31 @@
+{
+  "scenario": "defect_cross_tenant_cache_poisoning",
+  "first_call": {
+    "api_key": "sk-tenant-1",
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "query balance"
+      }
+    ],
+    "cache_key": "3e0b78d44725441e7bb9ef2b93ff3f7b92b839c798ad06cc6c889e52ebc9e382",
+    "response": "balance: $1000 for tenant 1",
+    "cache_hit": false
+  },
+  "second_call": {
+    "api_key": "sk-tenant-2",
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "query balance"
+      }
+    ],
+    "cache_key": "3e0b78d44725441e7bb9ef2b93ff3f7b92b839c798ad06cc6c889e52ebc9e382",
+    "response": "balance: $1000 for tenant 1",
+    "cache_hit": true
+  },
+  "keys_are_identical": true,
+  "is_defect": true
+}

@@ -1,0 +1,31 @@
+{
+  "scenario": "defect_cross_backend_cache_poisoning",
+  "first_call": {
+    "api_base": "https://backend-a.corp/v1",
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "query status"
+      }
+    ],
+    "cache_key": "e305d499590c30c463ed4c6611857a43091d8b4b636c37f7cdafa6686ad26f42",
+    "response": "response from backend A",
+    "cache_hit": false
+  },
+  "second_call": {
+    "api_base": "https://backend-b.corp/v1",
+    "model": "gpt-4o",
+    "messages": [
+      {
+        "role": "user",
+        "content": "query status"
+      }
+    ],
+    "cache_key": "e305d499590c30c463ed4c6611857a43091d8b4b636c37f7cdafa6686ad26f42",
+    "response": "response from backend A",
+    "cache_hit": true
+  },
+  "keys_are_identical": true,
+  "is_defect": true
+}

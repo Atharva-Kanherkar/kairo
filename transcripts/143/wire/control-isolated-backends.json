@@ -1,0 +1,17 @@
+{
+  "scenario": "control_isolated_backends",
+  "backend_a_call": {
+    "api_base": "https://backend-a.corp/v1",
+    "cache_key": "d21078fde0ec491d64027e2d023519804ceb1f82c542c50d7e94cca89cd715f9",
+    "response": "response from backend A",
+    "cache_hit": false
+  },
+  "backend_b_call": {
+    "api_base": "https://backend-b.corp/v1",
+    "cache_key": "1f603044d7007735bcfcf96a25f97736ad1d028f307df2e98d2a727c3a7c0b48",
+    "response": "response from backend B",
+    "cache_hit": false
+  },
+  "keys_are_distinct": true,
+  "is_defect": false
+}

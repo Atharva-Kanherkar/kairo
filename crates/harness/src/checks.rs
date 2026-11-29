@@ -9022,3 +9022,123 @@ mod gemini_logprobs_tests {
         assert_eq!(verdict, Verdict::Conformant);
     }
 }
+
+pub fn response_cache_destination_and_credential_isolated(
+    first_destination: Option<&str>,
+    second_destination: Option<&str>,
+    first_credential: Option<&str>,
+    second_credential: Option<&str>,
+    first_cache_key: &str,
+    second_cache_key: &str,
+    second_was_cache_hit: bool,
+) -> Verdict {
+    let destinations_differ = match (first_destination, second_destination) {
+        (Some(a), Some(b)) => a != b,
+        (Some(_), None) | (None, Some(_)) => true,
+        (None, None) => false,
+    };
+
+    let credentials_differ = match (first_credential, second_credential) {
+        (Some(a), Some(b)) => a != b,
+        (Some(_), None) | (None, Some(_)) => true,
+        (None, None) => false,
+    };
+
+    if (destinations_differ || credentials_differ) && first_cache_key == second_cache_key {
+        if destinations_differ {
+            return Verdict::Violation(format!(
+                "LiteLLM response cache omitted api_base from key: distinct backends '{first_destination:?}' and '{second_destination:?}' generated identical cache key '{first_cache_key}' (cache_hit={second_was_cache_hit})"
+            ));
+        }
+        if credentials_differ {
+            return Verdict::Violation(format!(
+                "LiteLLM response cache omitted api_key from key: distinct credentials '{first_credential:?}' and '{second_credential:?}' generated identical cache key '{first_cache_key}' (cache_hit={second_was_cache_hit})"
+            ));
+        }
+    }
+
+    Verdict::Conformant
+}
+
+#[cfg(test)]
+mod cache_key_isolation_tests {
+    use super::*;
+
+    #[test]
+    fn differing_api_base_identical_key_is_violation() {
+        let verdict = response_cache_destination_and_credential_isolated(
+            Some("https://backend-a/v1"),
+            Some("https://backend-b/v1"),
+            None,
+            None,
+            "hash123",
+            "hash123",
+            true,
+        );
+        assert!(matches!(
+            verdict,
+            Verdict::Violation(msg)
+                if msg.contains("omitted api_base from key")
+        ));
+    }
+
+    #[test]
+    fn differing_api_key_identical_key_is_violation() {
+        let verdict = response_cache_destination_and_credential_isolated(
+            None,
+            None,
+            Some("sk-tenant-1"),
+            Some("sk-tenant-2"),
+            "hash123",
+            "hash123",
+            true,
+        );
+        assert!(matches!(
+            verdict,
+            Verdict::Violation(msg)
+                if msg.contains("omitted api_key from key")
+        ));
+    }
+
+    #[test]
+    fn distinct_keys_for_differing_api_base_is_conformant() {
+        let verdict = response_cache_destination_and_credential_isolated(
+            Some("https://backend-a/v1"),
+            Some("https://backend-b/v1"),
+            None,
+            None,
+            "hash_a",
+            "hash_b",
+            false,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+
+    #[test]
+    fn distinct_keys_for_differing_api_key_is_conformant() {
+        let verdict = response_cache_destination_and_credential_isolated(
+            None,
+            None,
+            Some("sk-tenant-1"),
+            Some("sk-tenant-2"),
+            "hash_t1",
+            "hash_t2",
+            false,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+
+    #[test]
+    fn same_destination_identical_key_is_conformant() {
+        let verdict = response_cache_destination_and_credential_isolated(
+            Some("https://backend-a/v1"),
+            Some("https://backend-a/v1"),
+            None,
+            None,
+            "hash_a",
+            "hash_a",
+            true,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+}
