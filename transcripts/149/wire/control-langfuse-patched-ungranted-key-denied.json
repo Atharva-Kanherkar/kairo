@@ -1,0 +1,11 @@
+{
+  "scenario": "control_langfuse_patched_ungranted_key_denied",
+  "route": "/langfuse/api/public/traces",
+  "method": "GET",
+  "client_key": "sk-ungranted-dev-key",
+  "allowed_passthrough_routes": [],
+  "gateway_status": 403,
+  "gateway_error_detail": "Key/team not allowed to access passthrough route /langfuse/api/public/traces. Configure `allowed_passthrough_routes` on the team or key.",
+  "gateway_allowed": false,
+  "is_conformant": true
+}

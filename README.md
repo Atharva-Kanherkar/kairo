@@ -26,12 +26,12 @@ offline with no provider keys.
 <!-- kairo-counts:start -->
 | Metric | Value |
 |---|---|
-| Reproduced issue folders | 118 |
+| Reproduced issue folders | 119 |
 | Gateways under test | LiteLLM, NVIDIA Switchyard, Bifrost, GoModel, AxonHub, any-llm, Dynamo, NIXL, OGX, agentgateway, kgateway, llm-d Router, and vLLM |
-| Harness tests | 620 (403 conformance checks against recorded transcripts, 217 unit) |
+| Harness tests | 634 (410 conformance checks against recorded transcripts, 224 unit) |
 <!-- kairo-counts:end -->
 
-The 118 folders cover reproduced findings, multi-defect reports, and honest
+The 119 folders cover reproduced findings, multi-defect reports, and honest
 negative results. Versions and reproduction outcomes are recorded per finding
 in [`issues/SCOREBOARD.md`](issues/SCOREBOARD.md), including cited bugs that did
 not reproduce.

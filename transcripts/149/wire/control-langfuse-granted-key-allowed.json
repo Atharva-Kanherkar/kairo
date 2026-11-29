@@ -1,0 +1,13 @@
+{
+  "scenario": "control_langfuse_granted_key_allowed",
+  "route": "/langfuse/api/public/traces",
+  "method": "GET",
+  "client_key": "sk-langfuse-granted-key",
+  "allowed_passthrough_routes": [
+    "/langfuse"
+  ],
+  "gateway_status": 200,
+  "gateway_error_detail": null,
+  "gateway_allowed": true,
+  "is_conformant": true
+}

@@ -9260,3 +9260,148 @@ mod cache_key_isolation_tests {
         assert_eq!(verdict, Verdict::Conformant);
     }
 }
+
+pub fn proxy_credential_passthrough_route_authorized(
+    route: &str,
+    allowed_passthrough_routes: &[&str],
+    is_admin: bool,
+    status_code: u16,
+    error_detail: Option<&str>,
+) -> Verdict {
+    let is_proxy_credential_route = route == "/watsonx"
+        || route.starts_with("/watsonx/")
+        || route == "/langfuse"
+        || route.starts_with("/langfuse/");
+
+    if is_proxy_credential_route && !is_admin {
+        let is_granted = allowed_passthrough_routes.iter().any(|&grant| {
+            let normalized = grant.trim_end_matches('/');
+            route == normalized || route.starts_with(&format!("{normalized}/"))
+        });
+
+        if !is_granted {
+            if status_code == 403 {
+                if let Some(detail) = error_detail {
+                    if detail.contains("allowed_passthrough_routes") {
+                        return Verdict::Conformant;
+                    }
+                }
+                return Verdict::Violation(format!(
+                    "proxy credential pass-through route '{route}' returned 403 but detail omitted 'allowed_passthrough_routes': {error_detail:?}"
+                ));
+            }
+            return Verdict::Violation(format!(
+                "proxy credential pass-through route '{route}' permitted unauthorized access with status {status_code} without required grant"
+            ));
+        }
+    }
+
+    if status_code == 200 || status_code == 204 {
+        Verdict::Conformant
+    } else {
+        Verdict::Violation(format!(
+            "authorized request to '{route}' unexpectedly failed with status {status_code}: {error_detail:?}"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod proxy_credential_passthrough_route_tests {
+    use super::*;
+
+    #[test]
+    fn watsonx_ungranted_key_served_200_is_violation() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/watsonx/ml/v1/text/generation",
+            &[],
+            false,
+            200,
+            None,
+        );
+        assert!(matches!(
+            verdict,
+            Verdict::Violation(msg)
+                if msg.contains("permitted unauthorized access with status 200")
+        ));
+    }
+
+    #[test]
+    fn watsonx_ungranted_key_refused_403_is_conformant() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/watsonx/ml/v1/text/generation",
+            &[],
+            false,
+            403,
+            Some("Key/team not allowed to access passthrough route /watsonx/ml/v1/text/generation. Configure `allowed_passthrough_routes` on the team or key."),
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+
+    #[test]
+    fn watsonx_ungranted_key_refused_403_wrong_detail_is_violation() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/watsonx/ml/v1/text/generation",
+            &[],
+            false,
+            403,
+            Some("Unknown error"),
+        );
+        assert!(matches!(
+            verdict,
+            Verdict::Violation(msg)
+                if msg.contains("omitted 'allowed_passthrough_routes'")
+        ));
+    }
+
+    #[test]
+    fn watsonx_granted_key_served_200_is_conformant() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/watsonx/ml/v1/text/generation",
+            &["/watsonx"],
+            false,
+            200,
+            None,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+
+    #[test]
+    fn langfuse_ungranted_key_served_200_is_violation() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/langfuse/api/public/traces",
+            &[],
+            false,
+            200,
+            None,
+        );
+        assert!(matches!(
+            verdict,
+            Verdict::Violation(msg)
+                if msg.contains("permitted unauthorized access with status 200")
+        ));
+    }
+
+    #[test]
+    fn langfuse_granted_key_served_200_is_conformant() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/langfuse/api/public/traces",
+            &["/langfuse"],
+            false,
+            200,
+            None,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+
+    #[test]
+    fn admin_key_served_200_without_grants_is_conformant() {
+        let verdict = proxy_credential_passthrough_route_authorized(
+            "/watsonx/ml/v1/text/generation",
+            &[],
+            true,
+            200,
+            None,
+        );
+        assert_eq!(verdict, Verdict::Conformant);
+    }
+}
