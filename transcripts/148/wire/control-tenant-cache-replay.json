@@ -1,0 +1,8 @@
+{
+  "scenario": "control_tenant_cache_replay",
+  "api_key": "sk-tenant-1",
+  "cache_key": "b26f1ccf6863e1390d0607630f643d5d9549e889d1244ec992854a938df7e3a2",
+  "response": "balance: $1000 for tenant 1",
+  "cache_hit": true,
+  "is_defect": false
+}

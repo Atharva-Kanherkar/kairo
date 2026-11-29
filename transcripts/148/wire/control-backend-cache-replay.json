@@ -1,0 +1,8 @@
+{
+  "scenario": "control_backend_cache_replay",
+  "api_base": "https://backend-a.corp/v1",
+  "cache_key": "d21078fde0ec491d64027e2d023519804ceb1f82c542c50d7e94cca89cd715f9",
+  "response": "response from backend A",
+  "cache_hit": true,
+  "is_defect": false
+}

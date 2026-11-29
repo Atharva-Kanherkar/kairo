@@ -1,0 +1,53 @@
+{
+  "upstream_target": "LiteLLM v1.109.0 (commit cfe0100e1fca613e7b1af27dd1fe4807ca4d1d1a)",
+  "upstream_issue": "BerriAI/litellm#49551",
+  "upstream_pr": "BerriAI/litellm#49563 / BerriAI/litellm#50664",
+  "total_runs": 5,
+  "runs": [
+    {
+      "run": 1,
+      "defect_cross_backend_cache_poisoned": true,
+      "defect_cross_tenant_cache_poisoned": true,
+      "control_patched_backend_isolated": true,
+      "control_patched_tenant_isolated": true,
+      "control_backend_replay_hits_cache": true,
+      "control_tenant_replay_hits_cache": true
+    },
+    {
+      "run": 2,
+      "defect_cross_backend_cache_poisoned": true,
+      "defect_cross_tenant_cache_poisoned": true,
+      "control_patched_backend_isolated": true,
+      "control_patched_tenant_isolated": true,
+      "control_backend_replay_hits_cache": true,
+      "control_tenant_replay_hits_cache": true
+    },
+    {
+      "run": 3,
+      "defect_cross_backend_cache_poisoned": true,
+      "defect_cross_tenant_cache_poisoned": true,
+      "control_patched_backend_isolated": true,
+      "control_patched_tenant_isolated": true,
+      "control_backend_replay_hits_cache": true,
+      "control_tenant_replay_hits_cache": true
+    },
+    {
+      "run": 4,
+      "defect_cross_backend_cache_poisoned": true,
+      "defect_cross_tenant_cache_poisoned": true,
+      "control_patched_backend_isolated": true,
+      "control_patched_tenant_isolated": true,
+      "control_backend_replay_hits_cache": true,
+      "control_tenant_replay_hits_cache": true
+    },
+    {
+      "run": 5,
+      "defect_cross_backend_cache_poisoned": true,
+      "defect_cross_tenant_cache_poisoned": true,
+      "control_patched_backend_isolated": true,
+      "control_patched_tenant_isolated": true,
+      "control_backend_replay_hits_cache": true,
+      "control_tenant_replay_hits_cache": true
+    }
+  ]
+}
