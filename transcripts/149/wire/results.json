@@ -1,0 +1,50 @@
+{
+  "total_runs": 5,
+  "runs": [
+    {
+      "run": 1,
+      "defect_watsonx_ungranted_bypassed": true,
+      "defect_langfuse_ungranted_bypassed": true,
+      "control_watsonx_ungranted_denied": true,
+      "control_langfuse_ungranted_denied": true,
+      "control_watsonx_granted_allowed": true,
+      "control_langfuse_granted_allowed": true
+    },
+    {
+      "run": 2,
+      "defect_watsonx_ungranted_bypassed": true,
+      "defect_langfuse_ungranted_bypassed": true,
+      "control_watsonx_ungranted_denied": true,
+      "control_langfuse_ungranted_denied": true,
+      "control_watsonx_granted_allowed": true,
+      "control_langfuse_granted_allowed": true
+    },
+    {
+      "run": 3,
+      "defect_watsonx_ungranted_bypassed": true,
+      "defect_langfuse_ungranted_bypassed": true,
+      "control_watsonx_ungranted_denied": true,
+      "control_langfuse_ungranted_denied": true,
+      "control_watsonx_granted_allowed": true,
+      "control_langfuse_granted_allowed": true
+    },
+    {
+      "run": 4,
+      "defect_watsonx_ungranted_bypassed": true,
+      "defect_langfuse_ungranted_bypassed": true,
+      "control_watsonx_ungranted_denied": true,
+      "control_langfuse_ungranted_denied": true,
+      "control_watsonx_granted_allowed": true,
+      "control_langfuse_granted_allowed": true
+    },
+    {
+      "run": 5,
+      "defect_watsonx_ungranted_bypassed": true,
+      "defect_langfuse_ungranted_bypassed": true,
+      "control_watsonx_ungranted_denied": true,
+      "control_langfuse_ungranted_denied": true,
+      "control_watsonx_granted_allowed": true,
+      "control_langfuse_granted_allowed": true
+    }
+  ]
+}

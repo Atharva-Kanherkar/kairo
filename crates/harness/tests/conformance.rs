@@ -35,8 +35,8 @@ use kairo::checks::{
     openrouter_stream_preserves_reasoning_details, openrouter_stream_served_model_preserved,
     outbound_request_omits_secret, parallel_tool_disable_preserved,
     passthrough_request_preserves_jsonrpc_id, provider_request_id_preserved,
-    reasoning_model_system_prompt_preserved, reasoning_text_order_preserved,
-    refusal_text_preserved, registration_resolvable_by_both_paths,
+    proxy_credential_passthrough_route_authorized, reasoning_model_system_prompt_preserved,
+    reasoning_text_order_preserved, refusal_text_preserved, registration_resolvable_by_both_paths,
     replayed_calls_keep_returned_namespace, response_cache_destination_and_credential_isolated,
     response_cache_keys_differentiate_destinations, response_cache_tenant_isolation,
     response_content_not_empty, response_conversation_preserves_history, response_omits_secret,
@@ -11281,6 +11281,164 @@ fn litellm_response_cache_matrix_5_runs_reproduce_consistently() {
             run["control_tenant_replay_hits_cache"].as_bool(),
             Some(true),
             "run {run_num}: tenant replay must hit cache"
+        );
+    }
+}
+
+// ---- bug 149: LiteLLM proxy credential pass-through routes omit auth enforcement ----
+
+#[test]
+fn litellm_proxy_credential_passthrough_watsonx_defect_reproduction() {
+    let wire_str = fixture("transcripts/149/wire/defect-watsonx-ungranted-key-bypasses-auth.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+
+    let verdict = proxy_credential_passthrough_route_authorized(route, &[], false, status, detail);
+
+    assert!(matches!(
+        verdict,
+        Verdict::Violation(msg)
+            if msg.contains("permitted unauthorized access with status 200")
+    ));
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_langfuse_defect_reproduction() {
+    let wire_str = fixture("transcripts/149/wire/defect-langfuse-ungranted-key-bypasses-auth.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+
+    let verdict = proxy_credential_passthrough_route_authorized(route, &[], false, status, detail);
+
+    assert!(matches!(
+        verdict,
+        Verdict::Violation(msg)
+            if msg.contains("permitted unauthorized access with status 200")
+    ));
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_watsonx_patched_control() {
+    let wire_str =
+        fixture("transcripts/149/wire/control-watsonx-patched-ungranted-key-denied.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+
+    let verdict = proxy_credential_passthrough_route_authorized(route, &[], false, status, detail);
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_langfuse_patched_control() {
+    let wire_str =
+        fixture("transcripts/149/wire/control-langfuse-patched-ungranted-key-denied.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+
+    let verdict = proxy_credential_passthrough_route_authorized(route, &[], false, status, detail);
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_watsonx_granted_control() {
+    let wire_str = fixture("transcripts/149/wire/control-watsonx-granted-key-allowed.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+    let grants: Vec<&str> = capture["allowed_passthrough_routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+
+    let verdict =
+        proxy_credential_passthrough_route_authorized(route, &grants, false, status, detail);
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_langfuse_granted_control() {
+    let wire_str = fixture("transcripts/149/wire/control-langfuse-granted-key-allowed.json");
+    let capture: Value = serde_json::from_str(&wire_str).expect("parse capture");
+
+    let route = capture["route"].as_str().unwrap();
+    let status =
+        u16::try_from(capture["gateway_status"].as_u64().unwrap()).expect("status code u16");
+    let detail = capture["gateway_error_detail"].as_str();
+    let grants: Vec<&str> = capture["allowed_passthrough_routes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+
+    let verdict =
+        proxy_credential_passthrough_route_authorized(route, &grants, false, status, detail);
+
+    assert_eq!(verdict, Verdict::Conformant);
+}
+
+#[test]
+fn litellm_proxy_credential_passthrough_matrix_5_runs_reproduce_consistently() {
+    let matrix_str = fixture("transcripts/149/wire/results.json");
+    let matrix: Value = serde_json::from_str(&matrix_str).expect("parse matrix");
+    let runs = matrix["runs"].as_array().expect("runs array");
+    assert_eq!(runs.len(), 5, "must have completed 5 runs");
+
+    for (idx, run) in runs.iter().enumerate() {
+        let run_num = idx + 1;
+        assert_eq!(
+            run["defect_watsonx_ungranted_bypassed"].as_bool(),
+            Some(true),
+            "run {run_num}: defect watsonx ungranted must bypass auth"
+        );
+        assert_eq!(
+            run["defect_langfuse_ungranted_bypassed"].as_bool(),
+            Some(true),
+            "run {run_num}: defect langfuse ungranted must bypass auth"
+        );
+        assert_eq!(
+            run["control_watsonx_ungranted_denied"].as_bool(),
+            Some(true),
+            "run {run_num}: control watsonx ungranted must be denied"
+        );
+        assert_eq!(
+            run["control_langfuse_ungranted_denied"].as_bool(),
+            Some(true),
+            "run {run_num}: control langfuse ungranted must be denied"
+        );
+        assert_eq!(
+            run["control_watsonx_granted_allowed"].as_bool(),
+            Some(true),
+            "run {run_num}: control watsonx granted must be allowed"
+        );
+        assert_eq!(
+            run["control_langfuse_granted_allowed"].as_bool(),
+            Some(true),
+            "run {run_num}: control langfuse granted must be allowed"
         );
     }
 }

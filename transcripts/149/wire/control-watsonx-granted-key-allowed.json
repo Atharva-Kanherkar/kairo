@@ -1,0 +1,13 @@
+{
+  "scenario": "control_watsonx_granted_key_allowed",
+  "route": "/watsonx/ml/v1/text/generation",
+  "method": "POST",
+  "client_key": "sk-watsonx-granted-key",
+  "allowed_passthrough_routes": [
+    "/watsonx"
+  ],
+  "gateway_status": 200,
+  "gateway_error_detail": null,
+  "gateway_allowed": true,
+  "is_conformant": true
+}

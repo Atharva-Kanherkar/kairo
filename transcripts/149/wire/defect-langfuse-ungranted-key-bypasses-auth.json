@@ -1,0 +1,11 @@
+{
+  "scenario": "defect_langfuse_ungranted_key_bypasses_auth",
+  "route": "/langfuse/api/public/traces",
+  "method": "GET",
+  "client_key": "sk-ungranted-dev-key",
+  "allowed_passthrough_routes": [],
+  "gateway_status": 200,
+  "gateway_error_detail": null,
+  "gateway_allowed": true,
+  "is_defect": true
+}

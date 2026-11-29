@@ -1,0 +1,11 @@
+{
+  "scenario": "control_watsonx_patched_ungranted_key_denied",
+  "route": "/watsonx/ml/v1/text/generation",
+  "method": "POST",
+  "client_key": "sk-ungranted-dev-key",
+  "allowed_passthrough_routes": [],
+  "gateway_status": 403,
+  "gateway_error_detail": "Key/team not allowed to access passthrough route /watsonx/ml/v1/text/generation. Configure `allowed_passthrough_routes` on the team or key.",
+  "gateway_allowed": false,
+  "is_conformant": true
+}

@@ -1,0 +1,11 @@
+{
+  "scenario": "defect_watsonx_ungranted_key_bypasses_auth",
+  "route": "/watsonx/ml/v1/text/generation",
+  "method": "POST",
+  "client_key": "sk-ungranted-dev-key",
+  "allowed_passthrough_routes": [],
+  "gateway_status": 200,
+  "gateway_error_detail": null,
+  "gateway_allowed": true,
+  "is_defect": true
+}
