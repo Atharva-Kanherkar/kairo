@@ -9260,3 +9260,497 @@ mod cache_key_isolation_tests {
         assert_eq!(verdict, Verdict::Conformant);
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ExpectedStreamToolCall {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+fn strip_http_headers(raw: &str) -> &str {
+    if !raw.starts_with("HTTP/") {
+        return raw;
+    }
+    if let Some((_, body)) = raw.split_once("\r\n\r\n") {
+        body
+    } else if let Some((_, body)) = raw.split_once("\n\n") {
+        body
+    } else {
+        raw
+    }
+}
+
+fn expected_tool_calls_from_chat_sse(upstream_sse: &str) -> Vec<ExpectedStreamToolCall> {
+    let mut by_index: BTreeMap<u64, ExpectedStreamToolCall> = BTreeMap::new();
+    for chunk in sse_data_json(upstream_sse) {
+        let Some(calls) = chunk
+            .pointer("/choices/0/delta/tool_calls")
+            .and_then(Value::as_array)
+        else {
+            continue;
+        };
+        for call in calls {
+            let index = call.get("index").and_then(Value::as_u64).unwrap_or(0);
+            let entry = by_index
+                .entry(index)
+                .or_insert_with(|| ExpectedStreamToolCall {
+                    id: String::new(),
+                    name: String::new(),
+                    arguments: String::new(),
+                });
+            if entry.id.is_empty() {
+                if let Some(id) = call
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                {
+                    id.clone_into(&mut entry.id);
+                }
+            }
+            if let Some(func) = call.get("function") {
+                if entry.name.is_empty() {
+                    if let Some(name) = func
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                    {
+                        name.clone_into(&mut entry.name);
+                    }
+                }
+                if let Some(args) = func.get("arguments").and_then(Value::as_str) {
+                    entry.arguments.push_str(args);
+                }
+            }
+        }
+    }
+    by_index
+        .into_values()
+        .filter(|call| !call.id.is_empty() && !call.name.is_empty())
+        .collect()
+}
+
+fn json_args_equal(expected_raw: &str, actual_val: &Value) -> bool {
+    let expected_json = if expected_raw.is_empty() {
+        Ok(serde_json::json!({}))
+    } else {
+        serde_json::from_str::<Value>(expected_raw)
+    };
+    match expected_json {
+        Ok(expected) => &expected == actual_val,
+        Err(_) => actual_val.as_str() == Some(expected_raw),
+    }
+}
+
+type AnthropicToolUseList = (Vec<(String, String, Value)>, Option<String>);
+
+fn parse_anthropic_tool_uses_from_json(trimmed: &str) -> Result<AnthropicToolUseList, Verdict> {
+    let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+        return Err(Verdict::Violation(
+            "anthropic response is not valid JSON".into(),
+        ));
+    };
+    let stop = parsed
+        .get("stop_reason")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let blocks = parsed
+        .get("content")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|b| b.get("type").and_then(Value::as_str) == Some("tool_use"))
+        .map(|b| {
+            (
+                b.get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                b.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                b.get("input").cloned().unwrap_or(Value::Null),
+            )
+        })
+        .collect();
+    Ok((blocks, stop))
+}
+
+fn parse_anthropic_tool_uses_from_sse(body: &str) -> Result<AnthropicToolUseList, Verdict> {
+    let events = sse_data_json(body);
+    if events.is_empty() {
+        return Err(Verdict::Violation(
+            "anthropic SSE response has no data events".into(),
+        ));
+    }
+    let mut starts: BTreeMap<u64, (String, String, String)> = BTreeMap::new();
+    for event in &events {
+        match event.get("type").and_then(Value::as_str) {
+            Some("content_block_start")
+                if event.pointer("/content_block/type").and_then(Value::as_str)
+                    == Some("tool_use") =>
+            {
+                let idx = event.get("index").and_then(Value::as_u64).unwrap_or(0);
+                let id = event
+                    .pointer("/content_block/id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let name = event
+                    .pointer("/content_block/name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                starts.insert(idx, (id, name, String::new()));
+            }
+            Some("content_block_delta")
+                if event.pointer("/delta/type").and_then(Value::as_str)
+                    == Some("input_json_delta") =>
+            {
+                let idx = event.get("index").and_then(Value::as_u64).unwrap_or(0);
+                if let Some((_, _, buf)) = starts.get_mut(&idx) {
+                    if let Some(partial) =
+                        event.pointer("/delta/partial_json").and_then(Value::as_str)
+                    {
+                        buf.push_str(partial);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let stop = events
+        .iter()
+        .filter(|e| e.get("type").and_then(Value::as_str) == Some("message_delta"))
+        .find_map(|e| {
+            e.pointer("/delta/stop_reason")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        });
+    let blocks = starts
+        .into_values()
+        .map(|(id, name, raw_json)| {
+            let parsed = if raw_json.is_empty() {
+                serde_json::json!({})
+            } else {
+                serde_json::from_str(&raw_json).unwrap_or(Value::String(raw_json))
+            };
+            (id, name, parsed)
+        })
+        .collect();
+    Ok((blocks, stop))
+}
+
+fn check_anthropic_tool_call_preservation(
+    expected: &[ExpectedStreamToolCall],
+    body: &str,
+) -> Verdict {
+    let trimmed = body.trim();
+    let parsed = if trimmed.starts_with('{') {
+        parse_anthropic_tool_uses_from_json(trimmed)
+    } else {
+        parse_anthropic_tool_uses_from_sse(body)
+    };
+    let (emitted, stop_reason) = match parsed {
+        Ok(res) => res,
+        Err(verdict) => return verdict,
+    };
+
+    if emitted.len() != expected.len() {
+        return Verdict::Violation(format!(
+            "upstream established {} tool call(s) {:?}, but anthropic response emitted {} tool_use block(s) with stop_reason={stop_reason:?}",
+            expected.len(),
+            expected.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            emitted.len(),
+        ));
+    }
+    if stop_reason.as_deref() != Some("tool_use") {
+        return Verdict::Violation(format!(
+            "anthropic response emitted {} tool_use block(s) with stop_reason={stop_reason:?}, expected Some(\"tool_use\")",
+            emitted.len()
+        ));
+    }
+    for (idx, (exp, (id, name, input))) in expected.iter().zip(emitted.iter()).enumerate() {
+        if id.is_empty() {
+            return Verdict::Violation(format!("anthropic tool_use[{idx}] has empty id"));
+        }
+        if name != &exp.name {
+            return Verdict::Violation(format!(
+                "anthropic tool_use[{idx}] name is {name:?}, expected {:?}",
+                exp.name
+            ));
+        }
+        if !json_args_equal(&exp.arguments, input) {
+            return Verdict::Violation(format!(
+                "anthropic tool_use[{idx}] input is {input}, expected {}",
+                exp.arguments
+            ));
+        }
+    }
+    Verdict::Conformant
+}
+
+fn check_responses_output_items(
+    expected: &[ExpectedStreamToolCall],
+    output: &[Value],
+    source_label: &str,
+) -> Verdict {
+    let tool_items: Vec<&Value> = output
+        .iter()
+        .filter(|item| {
+            matches!(
+                item.get("type").and_then(Value::as_str),
+                Some("function_call" | "custom_tool_call")
+            )
+        })
+        .collect();
+    if tool_items.len() != expected.len() {
+        return Verdict::Violation(format!(
+            "upstream established {} tool call(s) {:?}, but responses {source_label} emitted {} tool item(s)",
+            expected.len(),
+            expected.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            tool_items.len(),
+        ));
+    }
+    for (idx, (exp, item)) in expected.iter().zip(tool_items.iter()).enumerate() {
+        let call_id = item
+            .get("call_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let name = item.get("name").and_then(Value::as_str).unwrap_or_default();
+        if call_id != exp.id {
+            return Verdict::Violation(format!(
+                "responses {source_label}[{idx}] call_id is {call_id:?}, expected {:?}",
+                exp.id
+            ));
+        }
+        if name != exp.name {
+            return Verdict::Violation(format!(
+                "responses {source_label}[{idx}] name is {name:?}, expected {:?}",
+                exp.name
+            ));
+        }
+        if item.get("type").and_then(Value::as_str) == Some("function_call") {
+            let actual_args = item
+                .get("arguments")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let parsed_actual = serde_json::from_str::<Value>(actual_args)
+                .unwrap_or(Value::String(actual_args.into()));
+            if !json_args_equal(&exp.arguments, &parsed_actual) {
+                return Verdict::Violation(format!(
+                    "responses {source_label}[{idx}] arguments is {actual_args:?}, expected {:?}",
+                    exp.arguments
+                ));
+            }
+        } else {
+            let actual_input = item
+                .get("input")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let expected_input = serde_json::from_str::<Value>(&exp.arguments)
+                .ok()
+                .and_then(|v| v.get("input").and_then(Value::as_str).map(str::to_owned))
+                .unwrap_or_else(|| exp.arguments.clone());
+            if actual_input != expected_input {
+                return Verdict::Violation(format!(
+                    "responses {source_label}[{idx}] input is {actual_input:?}, expected {expected_input:?}"
+                ));
+            }
+        }
+    }
+    Verdict::Conformant
+}
+
+fn check_responses_tool_call_preservation(
+    expected: &[ExpectedStreamToolCall],
+    body: &str,
+) -> Verdict {
+    let trimmed = body.trim();
+    if trimmed.starts_with('{') {
+        let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+            return Verdict::Violation("responses payload is not valid JSON".into());
+        };
+        let output = parsed
+            .get("output")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
+        return check_responses_output_items(expected, output, "output");
+    }
+
+    let events = sse_data_json(body);
+    if events.is_empty() {
+        return Verdict::Violation("responses SSE payload has no data events".into());
+    }
+
+    let mut done_items = Vec::new();
+    for event in &events {
+        match event.get("type").and_then(Value::as_str) {
+            Some("response.function_call_arguments.done") => {
+                let name = event
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                if name.is_empty() {
+                    return Verdict::Violation(
+                        "response.function_call_arguments.done emitted empty name".into(),
+                    );
+                }
+            }
+            Some("response.output_item.done") => {
+                if let Some(item) = event.get("item") {
+                    done_items.push(item.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let done_verdict = check_responses_output_items(expected, &done_items, "output_item.done");
+    if !done_verdict.is_conformant() {
+        return done_verdict;
+    }
+
+    let Some(completed) = events
+        .iter()
+        .find(|e| e.get("type").and_then(Value::as_str) == Some("response.completed"))
+    else {
+        return Verdict::Violation("responses SSE stream missing response.completed event".into());
+    };
+    let completed_output = completed
+        .pointer("/response/output")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    check_responses_output_items(expected, completed_output, "response.completed.output")
+}
+
+/// Invariant (bug 150): when an upstream OpenAI Chat Completions stream
+/// establishes tool-call identity (first non-empty `id` and `function.name`
+/// per `index`) and later continuation chunks send empty or conflicting
+/// identity strings alongside argument fragments, a translated Anthropic
+/// Messages or OpenAI Responses response (unary JSON or SSE) must preserve
+/// every established tool call's identity, name, arguments, and terminal
+/// status without dropping or blanking fields.
+pub fn stream_tool_call_identity_preserved(
+    upstream_sse: &str,
+    client_dialect: &str,
+    client_http: &str,
+) -> Verdict {
+    let expected = expected_tool_calls_from_chat_sse(upstream_sse);
+    if expected.is_empty() {
+        return Verdict::Conformant;
+    }
+    let body = strip_http_headers(client_http);
+    match client_dialect {
+        "anthropic" => check_anthropic_tool_call_preservation(&expected, body),
+        "responses" => check_responses_tool_call_preservation(&expected, body),
+        other => Verdict::Violation(format!("unsupported client dialect {other:?}")),
+    }
+}
+
+#[cfg(test)]
+mod stream_tool_call_identity_tests {
+    use super::*;
+
+    const UPSTREAM_EMPTY_CONT: &str = "\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\"}}]}}]}\n\n\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"\",\"arguments\":\"\\\"NYC\\\"}\"}}]}}]}\n\n\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n\
+data: [DONE]\n";
+
+    #[test]
+    fn anthropic_dropped_tool_use_with_end_turn_is_violation() {
+        let client_sse = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n\
+event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"content\":[],\"stop_reason\":null}}\n\n\
+event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null}}\n\n\
+event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+        let verdict =
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "anthropic", client_sse);
+        assert!(matches!(verdict, Verdict::Violation(msg) if msg.contains("emitted 0 tool_use")));
+    }
+
+    #[test]
+    fn anthropic_conflicting_name_overwrite_is_violation() {
+        let upstream_conflict = "\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\"}}]}}]}\n\n\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-2\",\"type\":\"function\",\"function\":{\"name\":\"other_tool\",\"arguments\":\"\\\"NYC\\\"}\"}}]}}]}\n\n\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n";
+        let client_sse = "\
+data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"other_tool\",\"input\":{}}}\n\n\
+data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"city\\\":\\\"NYC\\\"}\"}}\n\n\
+data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n";
+        let verdict =
+            stream_tool_call_identity_preserved(upstream_conflict, "anthropic", client_sse);
+        assert!(matches!(verdict, Verdict::Violation(msg) if msg.contains("other_tool")));
+    }
+
+    #[test]
+    fn anthropic_unary_and_stream_controls_are_conformant() {
+        let unary = r#"{"id":"msg_1","content":[{"type":"tool_use","id":"toolu_1","name":"get_weather","input":{"city":"NYC"}}],"stop_reason":"tool_use"}"#;
+        assert_eq!(
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "anthropic", unary),
+            Verdict::Conformant
+        );
+        let stream = "\
+data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"get_weather\",\"input\":{}}}\n\n\
+data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"city\\\":\"}}\n\n\
+data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\"NYC\\\"}\"}}\n\n\
+data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n";
+        assert_eq!(
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "anthropic", stream),
+            Verdict::Conformant
+        );
+    }
+
+    #[test]
+    fn responses_blanked_name_and_call_id_is_violation() {
+        let client_sse = "\
+data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"call-1\",\"name\":\"get_weather\",\"arguments\":\"\"}}\n\n\
+data: {\"type\":\"response.function_call_arguments.done\",\"output_index\":0,\"name\":\"\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}\n\n\
+data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"\",\"name\":\"\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}}\n\n\
+data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"function_call\",\"call_id\":\"\",\"name\":\"\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}]}}\n\n";
+        let verdict =
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "responses", client_sse);
+        assert!(matches!(verdict, Verdict::Violation(msg) if msg.contains("empty name")));
+    }
+
+    #[test]
+    fn responses_unary_and_stream_controls_are_conformant() {
+        let unary = r#"{"id":"resp_1","status":"completed","output":[{"type":"function_call","call_id":"call-1","name":"get_weather","arguments":"{\"city\":\"NYC\"}"}]}"#;
+        assert_eq!(
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "responses", unary),
+            Verdict::Conformant
+        );
+        let stream = "\
+data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"call-1\",\"name\":\"get_weather\",\"arguments\":\"\"}}\n\n\
+data: {\"type\":\"response.function_call_arguments.done\",\"output_index\":0,\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}\n\n\
+data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"call-1\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}}\n\n\
+data: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"type\":\"function_call\",\"call_id\":\"call-1\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"NYC\\\"}\"}]}}\n\n";
+        assert_eq!(
+            stream_tool_call_identity_preserved(UPSTREAM_EMPTY_CONT, "responses", stream),
+            Verdict::Conformant
+        );
+    }
+
+    #[test]
+    fn empty_opener_followed_by_real_identity_is_parsed_correctly() {
+        let upstream = "\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"{\\\"city\\\":\"}}]}}]}\n\n\
+data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\\\"NYC\\\"}\"}}]}}]}\n\n";
+        let unary = r#"{"id":"resp_1","output":[{"type":"function_call","call_id":"call-1","name":"get_weather","arguments":"{\"city\":\"NYC\"}"}]}"#;
+        assert_eq!(
+            stream_tool_call_identity_preserved(upstream, "responses", unary),
+            Verdict::Conformant
+        );
+    }
+
+    #[test]
+    fn no_upstream_tool_calls_is_conformant() {
+        let text_only = "data: {\"id\":\"chat-1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"}}]}\n\n";
+        assert_eq!(
+            stream_tool_call_identity_preserved(text_only, "anthropic", "{}"),
+            Verdict::Conformant
+        );
+    }
+}

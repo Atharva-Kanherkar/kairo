@@ -1,0 +1,29 @@
+HTTP/1.1 200 OK
+cache-control: no-cache
+content-type: text/event-stream
+transfer-encoding: chunked
+
+event: response.created
+data: {"type":"response.created","sequence_number":0,"response":{"background":false,"billing":null,"conversation":null,"created_at":1797831373,"completed_at":null,"error":null,"id":"resp_84d04d5495414fffb5830121d3836ad4","incomplete_details":null,"instructions":null,"max_output_tokens":null,"max_tool_calls":null,"metadata":{},"model":"harness-model","object":"response","output":[],"parallel_tool_calls":true,"previous_response_id":null,"prompt":null,"prompt_cache_key":null,"prompt_cache_retention":null,"reasoning":null,"safety_identifier":null,"service_tier":"auto","status":"in_progress","temperature":1.0,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[{"type":"function","name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]},"strict":true,"description":"Look up the weather for a city"}],"top_logprobs":0,"top_p":1.0,"truncation":"disabled","usage":null,"presence_penalty":0.0,"frequency_penalty":0.0,"store":false}}
+
+event: response.in_progress
+data: {"type":"response.in_progress","sequence_number":1,"response":{"background":false,"billing":null,"conversation":null,"created_at":1797831373,"completed_at":null,"error":null,"id":"resp_84d04d5495414fffb5830121d3836ad4","incomplete_details":null,"instructions":null,"max_output_tokens":null,"max_tool_calls":null,"metadata":{},"model":"harness-model","object":"response","output":[],"parallel_tool_calls":true,"previous_response_id":null,"prompt":null,"prompt_cache_key":null,"prompt_cache_retention":null,"reasoning":null,"safety_identifier":null,"service_tier":"auto","status":"in_progress","temperature":1.0,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[{"type":"function","name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]},"strict":true,"description":"Look up the weather for a city"}],"top_logprobs":0,"top_p":1.0,"truncation":"disabled","usage":null,"presence_penalty":0.0,"frequency_penalty":0.0,"store":false}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","sequence_number":2,"output_index":0,"item":{"type":"function_call","arguments":"","call_id":"call-1","name":"get_weather","id":"fc_7f88d05e9bda4290b66e798b5077e0be","status":"in_progress"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":3,"item_id":"fc_7f88d05e9bda4290b66e798b5077e0be","output_index":0,"delta":"{\"city\":"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","sequence_number":4,"item_id":"fc_7f88d05e9bda4290b66e798b5077e0be","output_index":0,"delta":"\"NYC\"}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","name":"","sequence_number":5,"item_id":"fc_7f88d05e9bda4290b66e798b5077e0be","output_index":0,"arguments":"{\"city\":\"NYC\"}"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","sequence_number":6,"output_index":0,"item":{"type":"function_call","arguments":"{\"city\":\"NYC\"}","call_id":"","name":"","id":"fc_7f88d05e9bda4290b66e798b5077e0be","status":"completed"}}
+
+event: response.completed
+data: {"type":"response.completed","sequence_number":7,"response":{"background":false,"billing":null,"conversation":null,"created_at":1797831373,"completed_at":1797831373,"error":null,"id":"resp_84d04d5495414fffb5830121d3836ad4","incomplete_details":null,"instructions":null,"max_output_tokens":null,"max_tool_calls":null,"metadata":{},"model":"harness-model","object":"response","output":[{"type":"function_call","arguments":"{\"city\":\"NYC\"}","call_id":"","name":"","id":"fc_7f88d05e9bda4290b66e798b5077e0be","status":"completed"}],"parallel_tool_calls":true,"previous_response_id":null,"prompt":null,"prompt_cache_key":null,"prompt_cache_retention":null,"reasoning":null,"safety_identifier":null,"service_tier":"auto","status":"completed","temperature":1.0,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[{"type":"function","name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]},"strict":true,"description":"Look up the weather for a city"}],"top_logprobs":0,"top_p":1.0,"truncation":"disabled","usage":{"input_tokens":24,"input_tokens_details":{"cached_tokens":0,"cache_write_tokens":0},"output_tokens":10,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":34},"presence_penalty":0.0,"frequency_penalty":0.0,"store":false}}
+

@@ -1,0 +1,6 @@
+POST /v1/messages HTTP/1.1
+Host: 127.0.0.1
+Content-Type: application/json
+Content-Length: 286
+
+{"model":"harness-model","max_tokens":128,"stream":true,"tools":[{"name":"get_weather","description":"Look up the weather for a city","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}],"messages":[{"role":"user","content":"Weather in NYC?"}]}

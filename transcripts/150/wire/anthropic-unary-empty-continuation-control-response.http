@@ -1,0 +1,6 @@
+HTTP/1.1 200 OK
+content-length: 352
+content-type: application/json
+request-id: a4c5ce76-b8d6-4fc9-8d34-1aa5f83ebe6a
+
+{"id":"msg_a41f161f7b8f420d8f1b8987ff3adabe","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_bee077508b796eb69092da9b5ed0887f","name":"get_weather","input":{"city":"NYC"}}],"model":"harness-model","stop_reason":"tool_use","stop_sequence":null,"usage":{"input_tokens":24,"output_tokens":10,"cache_creation_input_tokens":0}}

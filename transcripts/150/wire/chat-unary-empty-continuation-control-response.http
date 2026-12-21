@@ -1,0 +1,5 @@
+HTTP/1.1 200 OK
+content-length: 415
+content-type: application/json
+
+{"id":"chatcmpl-kairo-150","choices":[{"index":0,"message":{"content":null,"refusal":null,"tool_calls":[{"id":"call-1","type":"function","function":{"name":"get_weather","arguments":"{\"city\":\"NYC\"}"}}],"role":"assistant"},"finish_reason":"tool_calls","logprobs":null}],"created":1000000000,"model":"harness-model","object":"chat.completion","usage":{"prompt_tokens":24,"completion_tokens":10,"total_tokens":34}}
