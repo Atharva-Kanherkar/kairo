@@ -45,9 +45,9 @@ use kairo::checks::{
     responses_fallback_not_spliced_after_delivery, responses_fallback_preserves_delivered_indexes,
     responses_no_restart_after_output, responses_refusal_semantics_preserved,
     responses_single_lifecycle, served_model_within_key_allowlist, stop_sequence_forwarded,
-    sync_stream_mcp_metadata_preserved, team_preserves_max_parallel_requests,
-    thinking_not_leaked_as_visible_text, thinking_text_forwarded,
-    tool_policy_guardrail_enforces_trust_chain_and_blocked_tools,
+    stream_tool_call_identity_preserved, sync_stream_mcp_metadata_preserved,
+    team_preserves_max_parallel_requests, thinking_not_leaked_as_visible_text,
+    thinking_text_forwarded, tool_policy_guardrail_enforces_trust_chain_and_blocked_tools,
     tool_result_images_reach_provider, tool_strict_forwarded, toolcall_id_restored_upstream,
     truncation_preserved, unpriced_response_cost_header_omitted, upstream_bearer_is,
     upstream_omits_header_value, voyage_embeddings_honor_environment_api_base,
@@ -11282,5 +11282,197 @@ fn litellm_response_cache_matrix_5_runs_reproduce_consistently() {
             Some(true),
             "run {run_num}: tenant replay must hit cache"
         );
+    }
+}
+
+#[test]
+fn dynamo_anthropic_stream_empty_continuation_drops_tool_use_violation() {
+    let upstream = fixture("transcripts/150/backend/empty-continuation.sse");
+    let response =
+        fixture("transcripts/150/wire/anthropic-stream-empty-continuation-response.http");
+    let verdict = stream_tool_call_identity_preserved(&upstream, "anthropic", &response);
+    assert!(
+        matches!(verdict, Verdict::Violation(ref msg) if msg.contains("emitted 0 tool_use")),
+        "expected dropped tool_use violation, got {verdict:?}"
+    );
+}
+
+#[test]
+fn dynamo_anthropic_stream_conflicting_continuation_overwrites_name_violation() {
+    let upstream = fixture("transcripts/150/backend/conflicting-continuation.sse");
+    let response =
+        fixture("transcripts/150/wire/anthropic-stream-conflicting-continuation-response.http");
+    let verdict = stream_tool_call_identity_preserved(&upstream, "anthropic", &response);
+    assert!(
+        matches!(verdict, Verdict::Violation(ref msg) if msg.contains("other_tool")),
+        "expected conflicting name overwrite violation, got {verdict:?}"
+    );
+}
+
+#[test]
+fn dynamo_anthropic_unary_and_trigger_removed_controls_conformant() {
+    let upstream_empty = fixture("transcripts/150/backend/empty-continuation.sse");
+    let unary =
+        fixture("transcripts/150/wire/anthropic-unary-empty-continuation-control-response.http");
+    assert_eq!(
+        stream_tool_call_identity_preserved(&upstream_empty, "anthropic", &unary),
+        Verdict::Conformant
+    );
+
+    let upstream_clean = fixture("transcripts/150/backend/trigger-removed.sse");
+    let stream_clean =
+        fixture("transcripts/150/wire/anthropic-stream-trigger-removed-control-response.http");
+    assert_eq!(
+        stream_tool_call_identity_preserved(&upstream_clean, "anthropic", &stream_clean),
+        Verdict::Conformant
+    );
+}
+
+#[test]
+fn dynamo_responses_stream_empty_continuation_blanks_identity_violation() {
+    let upstream = fixture("transcripts/150/backend/empty-continuation.sse");
+    let response =
+        fixture("transcripts/150/wire/responses-stream-empty-continuation-response.http");
+    let verdict = stream_tool_call_identity_preserved(&upstream, "responses", &response);
+    assert!(
+        matches!(verdict, Verdict::Violation(ref msg) if msg.contains("empty name")),
+        "expected blanked responses identity violation, got {verdict:?}"
+    );
+}
+
+#[test]
+fn dynamo_responses_stream_split_identity_drops_call_violation() {
+    let upstream = fixture("transcripts/150/backend/split-identity-empty-id.sse");
+    let response = fixture("transcripts/150/wire/responses-stream-split-identity-response.http");
+    let verdict = stream_tool_call_identity_preserved(&upstream, "responses", &response);
+    assert!(
+        matches!(verdict, Verdict::Violation(ref msg) if msg.contains("emitted 0 tool item")),
+        "expected dropped split-identity violation, got {verdict:?}"
+    );
+}
+
+#[test]
+fn dynamo_responses_stream_custom_tool_empty_continuation_violation() {
+    let upstream = fixture("transcripts/150/backend/custom-tool-empty-continuation.sse");
+    let response = fixture(
+        "transcripts/150/wire/responses-stream-custom-tool-empty-continuation-response.http",
+    );
+    let verdict = stream_tool_call_identity_preserved(&upstream, "responses", &response);
+    assert!(
+        matches!(verdict, Verdict::Violation(_)),
+        "expected corrupted custom tool violation, got {verdict:?}"
+    );
+}
+
+#[test]
+fn dynamo_responses_unary_and_trigger_removed_controls_conformant() {
+    let upstream_empty = fixture("transcripts/150/backend/empty-continuation.sse");
+    let unary =
+        fixture("transcripts/150/wire/responses-unary-empty-continuation-control-response.http");
+    assert_eq!(
+        stream_tool_call_identity_preserved(&upstream_empty, "responses", &unary),
+        Verdict::Conformant
+    );
+
+    let upstream_clean = fixture("transcripts/150/backend/trigger-removed.sse");
+    let stream_clean =
+        fixture("transcripts/150/wire/responses-stream-trigger-removed-control-response.http");
+    assert_eq!(
+        stream_tool_call_identity_preserved(&upstream_clean, "responses", &stream_clean),
+        Verdict::Conformant
+    );
+}
+
+#[test]
+fn dynamo_stream_empty_tool_identity_matrix_and_sdk_consumer_5_of_5() {
+    let results_str = fixture("transcripts/150/wire/results.json");
+    let results: Value = serde_json::from_str(&results_str).expect("parse results.json");
+    let runs = results["runs"].as_array().expect("runs array");
+    assert_eq!(runs.len(), 5, "expected 5 matrix runs");
+
+    for (idx, run) in runs.iter().enumerate() {
+        let n = idx + 1;
+        let cases = &run["cases"];
+        assert_eq!(
+            cases["anthropic-stream-empty-continuation"]["tool_use_count"].as_u64(),
+            Some(0),
+            "run {n}: anthropic stream must drop tool_use"
+        );
+        assert_eq!(
+            cases["anthropic-stream-empty-continuation"]["stop_reason"].as_str(),
+            Some("end_turn"),
+            "run {n}: anthropic stream must downgrade stop_reason to end_turn"
+        );
+        assert_eq!(
+            cases["anthropic-unary-empty-continuation-control"]["stop_reason"].as_str(),
+            Some("tool_use"),
+            "run {n}: anthropic unary control must report tool_use"
+        );
+        assert_eq!(
+            cases["anthropic-stream-trigger-removed-control"]["stop_reason"].as_str(),
+            Some("tool_use"),
+            "run {n}: anthropic trigger-removed control must report tool_use"
+        );
+        assert_eq!(
+            cases["responses-stream-empty-continuation"]["completed_first_call_id"].as_str(),
+            Some(""),
+            "run {n}: responses stream must blank call_id"
+        );
+        assert_eq!(
+            cases["responses-stream-empty-continuation"]["completed_first_name"].as_str(),
+            Some(""),
+            "run {n}: responses stream must blank name"
+        );
+        assert_eq!(
+            cases["responses-stream-split-identity"]["completed_output_count"].as_u64(),
+            Some(0),
+            "run {n}: responses split-identity stream must drop output"
+        );
+        assert_eq!(
+            cases["responses-stream-custom-tool-empty-continuation"]["completed_first_type"]
+                .as_str(),
+            Some("function_call"),
+            "run {n}: responses custom tool must degrade to function_call"
+        );
+        assert_eq!(
+            cases["responses-unary-empty-continuation-control"]["first_call_id"].as_str(),
+            Some("call-1"),
+            "run {n}: responses unary control must preserve call_id"
+        );
+        assert_eq!(
+            cases["responses-stream-trigger-removed-control"]["completed_first_call_id"].as_str(),
+            Some("call-1"),
+            "run {n}: responses trigger-removed control must preserve call_id"
+        );
+        assert_eq!(
+            cases["chat-unary-empty-continuation-control"]["call_id"].as_str(),
+            Some("call-1"),
+            "run {n}: chat unary control must preserve call_id"
+        );
+    }
+
+    let ledger = fixture("transcripts/150/consumer/consumer-ledger.jsonl");
+    let entries: Vec<Value> = ledger
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str(line).expect("valid ledger json"))
+        .collect();
+    assert_eq!(entries.len(), 35, "expected 7 SDK cases x 5 runs");
+
+    for (case, expected_execs) in [
+        ("anthropic_stream_empty_continuation", 0_u64),
+        ("anthropic_unary_empty_continuation_control", 5_u64),
+        ("anthropic_stream_trigger_removed_control", 5_u64),
+        ("responses_stream_empty_continuation", 0_u64),
+        ("responses_stream_split_identity", 0_u64),
+        ("responses_unary_empty_continuation_control", 5_u64),
+        ("responses_stream_trigger_removed_control", 5_u64),
+    ] {
+        let total: u64 = entries
+            .iter()
+            .filter(|e| e["case"].as_str() == Some(case))
+            .filter_map(|e| e["tool_executions"].as_u64())
+            .sum();
+        assert_eq!(total, expected_execs, "SDK ledger mismatch for {case}");
     }
 }

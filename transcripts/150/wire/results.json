@@ -1,0 +1,545 @@
+{
+  "runs_per_case": 5,
+  "runs": [
+    {
+      "run": 1,
+      "cases": {
+        "anthropic-stream-empty-continuation": {
+          "status": 200,
+          "tool_use_count": 0,
+          "tool_names": [],
+          "stop_reason": "end_turn"
+        },
+        "anthropic-stream-conflicting-continuation": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "other_tool"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-unary-empty-continuation-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-stream-trigger-removed-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "responses-stream-empty-continuation": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-stream-split-identity": {
+          "status": 200,
+          "added_call_id": null,
+          "added_name": null,
+          "args_done_name": null,
+          "item_done_type": null,
+          "item_done_call_id": null,
+          "item_done_name": null,
+          "completed_output_count": 0,
+          "completed_first_type": null,
+          "completed_first_call_id": null,
+          "completed_first_name": null
+        },
+        "responses-stream-custom-tool-empty-continuation": {
+          "status": 200,
+          "added_call_id": "",
+          "added_name": "",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-unary-empty-continuation-control": {
+          "status": 200,
+          "output_count": 1,
+          "first_type": "function_call",
+          "first_call_id": "call-1",
+          "first_name": "get_weather",
+          "first_arguments": "{\"city\":\"NYC\"}"
+        },
+        "responses-stream-trigger-removed-control": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "get_weather",
+          "item_done_type": "function_call",
+          "item_done_call_id": "call-1",
+          "item_done_name": "get_weather",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "call-1",
+          "completed_first_name": "get_weather"
+        },
+        "chat-unary-empty-continuation-control": {
+          "status": 200,
+          "finish_reason": "tool_calls",
+          "call_id": "call-1",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"NYC\"}"
+        }
+      }
+    },
+    {
+      "run": 2,
+      "cases": {
+        "anthropic-stream-empty-continuation": {
+          "status": 200,
+          "tool_use_count": 0,
+          "tool_names": [],
+          "stop_reason": "end_turn"
+        },
+        "anthropic-stream-conflicting-continuation": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "other_tool"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-unary-empty-continuation-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-stream-trigger-removed-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "responses-stream-empty-continuation": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-stream-split-identity": {
+          "status": 200,
+          "added_call_id": null,
+          "added_name": null,
+          "args_done_name": null,
+          "item_done_type": null,
+          "item_done_call_id": null,
+          "item_done_name": null,
+          "completed_output_count": 0,
+          "completed_first_type": null,
+          "completed_first_call_id": null,
+          "completed_first_name": null
+        },
+        "responses-stream-custom-tool-empty-continuation": {
+          "status": 200,
+          "added_call_id": "",
+          "added_name": "",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-unary-empty-continuation-control": {
+          "status": 200,
+          "output_count": 1,
+          "first_type": "function_call",
+          "first_call_id": "call-1",
+          "first_name": "get_weather",
+          "first_arguments": "{\"city\":\"NYC\"}"
+        },
+        "responses-stream-trigger-removed-control": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "get_weather",
+          "item_done_type": "function_call",
+          "item_done_call_id": "call-1",
+          "item_done_name": "get_weather",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "call-1",
+          "completed_first_name": "get_weather"
+        },
+        "chat-unary-empty-continuation-control": {
+          "status": 200,
+          "finish_reason": "tool_calls",
+          "call_id": "call-1",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"NYC\"}"
+        }
+      }
+    },
+    {
+      "run": 3,
+      "cases": {
+        "anthropic-stream-empty-continuation": {
+          "status": 200,
+          "tool_use_count": 0,
+          "tool_names": [],
+          "stop_reason": "end_turn"
+        },
+        "anthropic-stream-conflicting-continuation": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "other_tool"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-unary-empty-continuation-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-stream-trigger-removed-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "responses-stream-empty-continuation": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-stream-split-identity": {
+          "status": 200,
+          "added_call_id": null,
+          "added_name": null,
+          "args_done_name": null,
+          "item_done_type": null,
+          "item_done_call_id": null,
+          "item_done_name": null,
+          "completed_output_count": 0,
+          "completed_first_type": null,
+          "completed_first_call_id": null,
+          "completed_first_name": null
+        },
+        "responses-stream-custom-tool-empty-continuation": {
+          "status": 200,
+          "added_call_id": "",
+          "added_name": "",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-unary-empty-continuation-control": {
+          "status": 200,
+          "output_count": 1,
+          "first_type": "function_call",
+          "first_call_id": "call-1",
+          "first_name": "get_weather",
+          "first_arguments": "{\"city\":\"NYC\"}"
+        },
+        "responses-stream-trigger-removed-control": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "get_weather",
+          "item_done_type": "function_call",
+          "item_done_call_id": "call-1",
+          "item_done_name": "get_weather",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "call-1",
+          "completed_first_name": "get_weather"
+        },
+        "chat-unary-empty-continuation-control": {
+          "status": 200,
+          "finish_reason": "tool_calls",
+          "call_id": "call-1",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"NYC\"}"
+        }
+      }
+    },
+    {
+      "run": 4,
+      "cases": {
+        "anthropic-stream-empty-continuation": {
+          "status": 200,
+          "tool_use_count": 0,
+          "tool_names": [],
+          "stop_reason": "end_turn"
+        },
+        "anthropic-stream-conflicting-continuation": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "other_tool"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-unary-empty-continuation-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-stream-trigger-removed-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "responses-stream-empty-continuation": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-stream-split-identity": {
+          "status": 200,
+          "added_call_id": null,
+          "added_name": null,
+          "args_done_name": null,
+          "item_done_type": null,
+          "item_done_call_id": null,
+          "item_done_name": null,
+          "completed_output_count": 0,
+          "completed_first_type": null,
+          "completed_first_call_id": null,
+          "completed_first_name": null
+        },
+        "responses-stream-custom-tool-empty-continuation": {
+          "status": 200,
+          "added_call_id": "",
+          "added_name": "",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-unary-empty-continuation-control": {
+          "status": 200,
+          "output_count": 1,
+          "first_type": "function_call",
+          "first_call_id": "call-1",
+          "first_name": "get_weather",
+          "first_arguments": "{\"city\":\"NYC\"}"
+        },
+        "responses-stream-trigger-removed-control": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "get_weather",
+          "item_done_type": "function_call",
+          "item_done_call_id": "call-1",
+          "item_done_name": "get_weather",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "call-1",
+          "completed_first_name": "get_weather"
+        },
+        "chat-unary-empty-continuation-control": {
+          "status": 200,
+          "finish_reason": "tool_calls",
+          "call_id": "call-1",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"NYC\"}"
+        }
+      }
+    },
+    {
+      "run": 5,
+      "cases": {
+        "anthropic-stream-empty-continuation": {
+          "status": 200,
+          "tool_use_count": 0,
+          "tool_names": [],
+          "stop_reason": "end_turn"
+        },
+        "anthropic-stream-conflicting-continuation": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "other_tool"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-unary-empty-continuation-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "anthropic-stream-trigger-removed-control": {
+          "status": 200,
+          "tool_use_count": 1,
+          "tool_names": [
+            "get_weather"
+          ],
+          "stop_reason": "tool_use"
+        },
+        "responses-stream-empty-continuation": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-stream-split-identity": {
+          "status": 200,
+          "added_call_id": null,
+          "added_name": null,
+          "args_done_name": null,
+          "item_done_type": null,
+          "item_done_call_id": null,
+          "item_done_name": null,
+          "completed_output_count": 0,
+          "completed_first_type": null,
+          "completed_first_call_id": null,
+          "completed_first_name": null
+        },
+        "responses-stream-custom-tool-empty-continuation": {
+          "status": 200,
+          "added_call_id": "",
+          "added_name": "",
+          "args_done_name": "",
+          "item_done_type": "function_call",
+          "item_done_call_id": "",
+          "item_done_name": "",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "",
+          "completed_first_name": ""
+        },
+        "responses-unary-empty-continuation-control": {
+          "status": 200,
+          "output_count": 1,
+          "first_type": "function_call",
+          "first_call_id": "call-1",
+          "first_name": "get_weather",
+          "first_arguments": "{\"city\":\"NYC\"}"
+        },
+        "responses-stream-trigger-removed-control": {
+          "status": 200,
+          "added_call_id": "call-1",
+          "added_name": "get_weather",
+          "args_done_name": "get_weather",
+          "item_done_type": "function_call",
+          "item_done_call_id": "call-1",
+          "item_done_name": "get_weather",
+          "completed_output_count": 1,
+          "completed_first_type": "function_call",
+          "completed_first_call_id": "call-1",
+          "completed_first_name": "get_weather"
+        },
+        "chat-unary-empty-continuation-control": {
+          "status": 200,
+          "finish_reason": "tool_calls",
+          "call_id": "call-1",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"NYC\"}"
+        }
+      }
+    }
+  ],
+  "sdk_consumer_summary": {
+    "anthropic_stream_empty_continuation": {
+      "runs": 5,
+      "tool_executions": 0
+    },
+    "anthropic_stream_trigger_removed_control": {
+      "runs": 5,
+      "tool_executions": 5
+    },
+    "anthropic_unary_empty_continuation_control": {
+      "runs": 5,
+      "tool_executions": 5
+    },
+    "responses_stream_empty_continuation": {
+      "runs": 5,
+      "tool_executions": 0
+    },
+    "responses_stream_split_identity": {
+      "runs": 5,
+      "tool_executions": 0
+    },
+    "responses_stream_trigger_removed_control": {
+      "runs": 5,
+      "tool_executions": 5
+    },
+    "responses_unary_empty_continuation_control": {
+      "runs": 5,
+      "tool_executions": 5
+    }
+  }
+}

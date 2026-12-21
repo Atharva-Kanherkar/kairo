@@ -1,0 +1,6 @@
+POST /v1/responses HTTP/1.1
+Host: 127.0.0.1
+Content-Type: application/json
+Content-Length: 162
+
+{"model":"harness-model","stream":true,"tools":[{"type":"custom","name":"run_python","description":"Run Python code","format":{"type":"text"}}],"input":"Print 1"}

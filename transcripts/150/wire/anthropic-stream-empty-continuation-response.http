@@ -1,0 +1,21 @@
+HTTP/1.1 200 OK
+cache-control: no-cache
+content-type: text/event-stream
+request-id: 9af5b810-e229-49fe-8214-e25b19cb7bbe
+transfer-encoding: chunked
+
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_7ba60fae7e824dbd83de676440a8ec5b","type":"message","role":"assistant","content":[],"model":"harness-model","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":45,"output_tokens":0,"cache_creation_input_tokens":0}}}
+
+event: ping
+data: {"type":"ping","usage":{"input_tokens":45,"output_tokens":2,"cache_creation_input_tokens":0,"total_tokens":47}}
+
+event: ping
+data: {"type":"ping","usage":{"input_tokens":24,"output_tokens":10,"cache_creation_input_tokens":0,"total_tokens":34}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"input_tokens":24,"output_tokens":10,"cache_creation_input_tokens":0}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
